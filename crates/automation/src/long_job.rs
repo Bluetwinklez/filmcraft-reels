@@ -124,7 +124,9 @@ impl FilmcraftMcp {
         .await;
         match terminal {
             Ok(state) if state["result"]["error"] == "cancelled" => {
-                remove_partial(&out, started);
+                if !self.is_scoped() {
+                    remove_partial(&out, started);
+                }
                 CallToolResult::error(vec![Content::text("cancelled")])
             }
             // Completion can win the race with cancellation. Preserve the output.

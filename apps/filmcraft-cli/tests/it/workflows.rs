@@ -97,11 +97,10 @@ struct Mcp {
 }
 
 impl Mcp {
-    /// Start the headless server (an empty project) and initialise the session. `data_dir` keeps
-    /// user presets away from the real data directory.
+    /// Start an empty MCP session restricted to the fixture directory.
     fn start(data_dir: &str) -> Self {
         let mut child = crate::filmcraft_command()
-            .args(["--data-dir", data_dir, "mcp"])
+            .args(["mcp", "--automation-read-root", data_dir, "--automation-write-root", data_dir])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -276,9 +275,11 @@ fn phone_vfr_clip_extract_gain_title_to_h264_mp4() {
     let Some(src) = phone_vfr_mp4(&ffmpeg) else {
         return filmcraft_testkit::skip("phone workflow", "ffmpeg could not make the VFR H.264/AAC fixture (libx264?)");
     };
-    let src = src.to_string_lossy().into_owned();
     let dir = Scratch::new("phone");
-    let mut m = Mcp::start(&dir.path("data"));
+    let input = dir.path("phone-input.mp4");
+    std::fs::copy(src, &input).unwrap();
+    let src = input;
+    let mut m = Mcp::start(&dir.path(""));
 
     let imported = m.tool("media_import", json!({"paths": [src]}));
     assert_eq!(imported["errors"], json!([]), "{imported}");
@@ -388,9 +389,11 @@ fn camera_long_gop_two_audio_tracks_trim_dissolve_to_prores() {
     let Some(src) = camera_long_gop_mkv(&ffmpeg) else {
         return filmcraft_testkit::skip("camera workflow", "ffmpeg could not make the long-GOP Matroska fixture (libx264?)");
     };
-    let src = src.to_string_lossy().into_owned();
     let dir = Scratch::new("camera");
-    let data = dir.path("data");
+    let input = dir.path("camera-input.mkv");
+    std::fs::copy(src, &input).unwrap();
+    let src = input;
+    let data = dir.path("");
     let project = dir.path("camera.fcproj");
     {
         let mut m = Mcp::start(&data);

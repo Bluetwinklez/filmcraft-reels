@@ -21,6 +21,8 @@ const VALUED: &[&str] = &[
     "--start",
     "--end",
     "--data-dir",
+    "--automation-read-root",
+    "--automation-write-root",
     "--settings",
     "--gpu-rendering",
 ];

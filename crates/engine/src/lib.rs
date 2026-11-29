@@ -220,6 +220,10 @@ pub trait Services: Send + Sync {
     fn export_in_memory(&self) -> bool {
         false
     }
+    /// Whether the host allows native scratch and ingest I/O outside the Services API.
+    fn native_project_io(&self) -> bool {
+        true
+    }
     /// Entries of a directory with their kind, size and date (the Media Browser). The default
     /// derives them from [`Services::list_dir`] (every name a file).
     fn list_entries(&self, dir: &str) -> Option<std::io::Result<Vec<media_browser::DirEntry>>> {
@@ -827,6 +831,7 @@ impl Session {
     /// Keep render previews next to the saved project (moves an unsaved project's previews).
     pub fn previews_follow_path(&mut self) {
         if let Some(p) = &self.path
+            && self.services.native_project_io()
             && !cfg!(target_arch = "wasm32")
         {
             self.previews.move_to(project_tools::previews_dir(self).unwrap_or_else(|| previews::dir_for_project(p)));

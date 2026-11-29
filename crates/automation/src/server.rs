@@ -12,7 +12,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{AutomationError, BridgeClient, png_rgba};
+use crate::{AutomationError, BridgeClient, ProjectScope, png_rgba};
 
 const BRIDGE_TOOLS: &[&str] = &["ui_inspect", "ui_elements", "ui_click", "ui_drag", "ui_key", "ui_type", "ui_screenshot", "ui_control"];
 const MAX_BATCH_STEPS: usize = 100;
@@ -38,6 +38,7 @@ fn join_error(e: tokio::task::JoinError) -> AutomationError {
 #[derive(Clone)]
 pub struct FilmcraftMcp {
     backend: Arc<Backend>,
+    scope: Option<ProjectScope>,
     /// Bridge `render_frame` moves the app's one playhead and screenshots the one Program monitor, so
     /// calls (which MCP clients may send in parallel) take turns instead of seeing each other's frame.
     render_lock: Arc<tokio::sync::Mutex<()>>,
@@ -149,7 +150,7 @@ pub struct TypeParams {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct MediaImportParams {
-    /// Absolute paths to media files (MP4/MOV, WAV/MP3/FLAC/AIFF/Ogg, PNG/JPEG/…).
+    /// Media paths inside the project root, absolute or project-relative.
     pub paths: Vec<String>,
     /// Bin ID to import into (optional).
     #[serde(default)]
@@ -207,15 +208,32 @@ fn wrap(r: Result<Value, AutomationError>) -> Result<CallToolResult, McpError> {
 }
 
 impl FilmcraftMcp {
-    pub fn headless(session: Session) -> Self {
+    pub fn scoped(scope: ProjectScope) -> Self {
+        let session = Session::new(Arc::new(scope.clone()));
+        Self::local(session, Some(scope))
+    }
+
+    #[cfg(test)]
+    fn headless(session: Session) -> Self {
+        Self::local(session, None)
+    }
+
+    fn local(session: Session, scope: Option<ProjectScope>) -> Self {
         let mut tool_router = Self::tool_router();
         for tool in BRIDGE_TOOLS {
             tool_router.remove_route(tool);
         }
-        Self { backend: Arc::new(Backend::Headless(Arc::new(Mutex::new(session)))), render_lock: Arc::default(), tool_router }
+        Self { backend: Arc::new(Backend::Headless(Arc::new(Mutex::new(session)))), scope, render_lock: Arc::default(), tool_router }
     }
+
+    #[cfg(test)]
     pub fn bridge(addr: &str) -> Result<Self, AutomationError> {
-        Ok(Self { backend: Arc::new(Backend::Bridge(Arc::new(BridgeClient::new(addr)?))), render_lock: Arc::default(), tool_router: Self::tool_router() })
+        Ok(Self {
+            backend: Arc::new(Backend::Bridge(Arc::new(BridgeClient::new(addr)?))),
+            scope: None,
+            render_lock: Arc::default(),
+            tool_router: Self::tool_router(),
+        })
     }
 
     pub async fn serve_stdio(self) -> Result<(), AutomationError> {
@@ -227,7 +245,7 @@ impl FilmcraftMcp {
     /// writer task owns `output`, so replies never interleave. Parse errors wait for room in a
     /// small queue before more input is read: a client that sends junk and never reads its output
     /// stalls its own input instead of growing the server's memory.
-    pub async fn serve_io(
+    pub(crate) async fn serve_io(
         self,
         input: impl tokio::io::AsyncRead + Unpin + Send + 'static,
         output: impl tokio::io::AsyncWrite + Unpin + Send + 'static,
@@ -244,21 +262,39 @@ impl FilmcraftMcp {
     }
 
     /// Run an engine command on whichever backend.
-    pub async fn run(&self, id: &str, params: Value) -> Result<Value, AutomationError> {
+    pub async fn run(&self, id: &str, mut params: Value) -> Result<Value, AutomationError> {
+        if let Some(scope) = &self.scope {
+            if !params.is_object() {
+                return Err(AutomationError::BadRequest("command params must be an object".into()));
+            }
+            scope.prepare(id, &mut params)?;
+        }
         match &*self.backend {
             Backend::Headless(s) => {
                 let s = s.clone();
                 let id = id.to_string();
+                let scoped = self.scope.is_some();
                 tokio::task::spawn_blocking(move || {
                     // A command that panicked earlier poisoned the lock; the session is still usable.
                     let mut g = s.lock().unwrap_or_else(PoisonError::into_inner);
-                    g.execute(&id, params).map_err(AutomationError::from)
+                    let mut result = g.execute(&id, params)?;
+                    if scoped
+                        && id == "command.list"
+                        && let Some(commands) = result.as_array_mut()
+                    {
+                        commands.retain(|command| command["id"].as_str().is_some_and(ProjectScope::allows));
+                    }
+                    Ok(result)
                 })
                 .await
                 .map_err(join_error)?
             }
             Backend::Bridge(b) => b.execute(id, params).await,
         }
+    }
+
+    pub(crate) fn is_scoped(&self) -> bool {
+        self.scope.is_some()
     }
 
     /// The project tree plus the active sequence (null when there is none).
@@ -302,7 +338,7 @@ impl FilmcraftMcp {
 impl FilmcraftMcp {
     #[tool(
         title = "List commands",
-        description = "List every command (id, label, menu path, shortcut, parameter doc, enabled now). Menus, shortcuts, panels and timeline gestures all map to these ids.",
+        description = "List available commands with id, label, menu path, shortcut, parameter documentation and current availability.",
         annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     async fn command_list(&self, Parameters(p): Parameters<ListParams>) -> Result<CallToolResult, McpError> {
@@ -404,7 +440,7 @@ impl FilmcraftMcp {
 
     #[tool(
         title = "Import media",
-        description = "Import media files by absolute path (MP4/MOV, WAV/MP3/FLAC/AIFF/Ogg, PNG/JPEG/…).",
+        description = "Import media (MP4/MOV, WAV/MP3/FLAC/AIFF/Ogg, PNG/JPEG/…). Use project-relative paths or absolute paths inside the project.",
         annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
     )]
     async fn media_import(&self, Parameters(p): Parameters<MediaImportParams>) -> Result<CallToolResult, McpError> {

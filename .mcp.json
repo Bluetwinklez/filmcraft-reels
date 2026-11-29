@@ -3,7 +3,7 @@
     "filmcraft-headless": {
       "type": "stdio",
       "command": "${FILMCRAFT_MCP_EXECUTABLE:-target/debug/filmcraft-cli}",
-      "args": ["mcp", "--demo"]
+      "args": ["mcp", "--demo", "--automation-read-root", ".", "--automation-write-root", "."]
     }
   }
 }

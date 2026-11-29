@@ -272,7 +272,7 @@ New to editing in FilmCraft? Follow [Getting started: video fades and audio volu
 cargo run --release -p filmcraft                           # the desktop app, with a demo project
 cargo run --release -p filmcraft -- --control 9886         # plus the JSON-lines control server
 cargo run --release -p filmcraft-cli -- commands           # list every engine command
-cargo run --release -p filmcraft-cli -- mcp                # MCP server (headless)
+cargo run --release -p filmcraft-cli -- mcp --automation-read-root . --automation-write-root .
 ```
 
 Japanese text in the interface and in titles comes from [craft-fonts](https://github.com/storytold/craft-fonts), an optional build input (release builds always include it; without it FilmCraft uses its own and the system's fonts):
