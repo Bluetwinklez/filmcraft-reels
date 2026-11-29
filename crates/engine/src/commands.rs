@@ -1747,6 +1747,25 @@ fn build() -> Vec<CommandSpec> {
                 Ok(json!({"sequence": id.0}))
             })
         ),
+        cmd!(
+            "file.newVerticalSequence",
+            "Vertical Sequence (9:16)",
+            ["File", "New"],
+            None,
+            r#"{"name":str?,"fps":f64=30,"fromItems":[itemId]?,"bin":binId?}"#,
+            always,
+            |s, p| {
+                let mut params = json!({"width": 1080, "height": 1920, "fps": 30, "sampleRate": 48000, "mix": "Stereo"});
+                for key in ["name", "fps", "fromItems", "bin"] {
+                    if let Some(value) = p.get(key) {
+                        params[key] = value.clone();
+                    }
+                }
+                // Only the outer command should be recorded in the journal.
+                let sequence = find("file.newSequence").ok_or_else(|| EngineError::UnknownCommand("file.newSequence".into()))?;
+                (sequence.run)(s, &params)
+            }
+        ),
         cmd!("file.newBin", "Bin", ["File", "New"], Some("Cmd+B"), r#"{"name":str,"parent":binId?}"#, always, |s, p| {
             let n = str_p(p, "name").unwrap_or("New Bin").to_string();
             let parent = u64_p(p, "parent").map(filmcraft_project::BinId);

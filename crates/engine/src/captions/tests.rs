@@ -11,6 +11,28 @@ fn demo() -> Session {
 }
 
 #[test]
+fn vertical_caption_style_changes_only_the_requested_track_and_is_undoable() {
+    let mut s = Session::default();
+    s.execute("file.newVerticalSequence", json!({"name": "Portrait cut", "fps": 25})).unwrap();
+    assert_eq!(s.journal.len(), 1, "creating a vertical sequence records one edit");
+    let first = s.execute("captions.newTrack", json!({"language": "tr"})).unwrap()["track"].as_u64().unwrap();
+    s.execute("captions.add", json!({"track": first, "text": "Örnek altyazı"})).unwrap();
+    s.execute("captions.newTrack", json!({"language": "en"})).unwrap();
+    let before = s.execute("captions.list", json!({})).unwrap();
+
+    let journal_len = s.journal.len();
+    s.execute("captions.styleVertical", json!({"track": first})).unwrap();
+    assert_eq!(s.journal.len(), journal_len + 1);
+    let after = s.execute("captions.list", json!({})).unwrap();
+    assert_eq!(after["tracks"][0], before["tracks"][0]);
+    assert_eq!(after["tracks"][1]["captions"], before["tracks"][1]["captions"]);
+    assert!(after["tracks"][1]["style"]["margin"].as_f64() > before["tracks"][1]["style"]["margin"].as_f64());
+
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.execute("captions.list", json!({})).unwrap(), before);
+}
+
+#[test]
 fn captions_import_edit_export_and_burn_in() {
     let dir = std::env::temp_dir().join(format!("fc-cap-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

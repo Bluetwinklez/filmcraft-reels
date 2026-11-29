@@ -77,6 +77,15 @@ FilmCraft is a professional non-linear editor: familiar panels, workspaces, tool
 
 <br>
 
+## Vertical video in this fork
+
+1. Choose **File → New → Vertical Sequence (9:16)** for a 1080 × 1920 sequence at 30 fps with 48 kHz stereo audio.
+2. Use **Window → Workspaces → Vertical**. Import your footage, narration and SRT or WebVTT captions.
+3. Choose **Sequence → Captions → Apply Vertical Caption Style** to apply centered white text with a black outline and extra clearance above the bottom edge. The menu applies it to the top caption track. Use the track parameter in the CLI or MCP to target a different track.
+4. Save the editable `.fcproj`, then export with the built-in **Instagram Reels 1080×1920** preset. Enable captions in the export settings if you want them burned into the video.
+
+The CLI and MCP expose the same commands as `file.newVerticalSequence` (optional `name`, `fps`, `fromItems` and `bin`) and `captions.styleVertical` (optional `track`, by numeric ID or a name such as `C1`). The bottom margin is adjustable in FilmCraft. Preview the crop and caption position before delivery.
+
 ## Edit
 
 <p align="center">
