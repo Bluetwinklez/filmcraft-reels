@@ -13,7 +13,8 @@ use rmcp::model::{CallToolResult, ContentBlock as Content, ProgressNotificationP
 use rmcp::service::{Peer, RequestContext};
 use serde_json::{Value, json};
 
-use crate::server::FilmcraftMcp;
+use crate::AutomationError;
+use crate::server::{FilmcraftMcp, ok_json};
 
 /// Engine commands that block until a render is written when called with `wait: true`.
 pub const LONG_COMMANDS: &[&str] = &["file.exportMedia"];
@@ -24,6 +25,34 @@ const POLL: Duration = Duration::from_millis(100);
 /// Whether `command_run {id, params}` is a long call this module runs.
 pub fn is_long(id: &str, params: &Value) -> bool {
     LONG_COMMANDS.contains(&id) && params.get("wait").and_then(Value::as_bool) == Some(true)
+}
+
+pub(crate) fn find_job(jobs: &Value, id: u64) -> Result<&Value, AutomationError> {
+    jobs.as_array()
+        .and_then(|list| list.iter().find(|job| job["id"].as_u64() == Some(id)))
+        .ok_or_else(|| AutomationError::Other(format!("export job {id} is no longer listed; completion could not be confirmed")))
+}
+
+pub(crate) fn completed_export(mut start: Value, state: &Value) -> Result<Value, AutomationError> {
+    let result = &state["result"];
+    if let Some(error) = result["error"].as_str() {
+        return Err(AutomationError::App(format!("export failed: {error}")));
+    }
+    if !result.is_object() {
+        return Err(AutomationError::Other(format!("export job {} finished without a result", state["id"])));
+    }
+    start["result"] = result.clone();
+    if let Some(offline) = state.get("offlineMedia") {
+        start["offlineMedia"] = offline.clone();
+    }
+    Ok(start)
+}
+
+fn export_reply(start: Value, state: &Value) -> CallToolResult {
+    match completed_export(start, state) {
+        Ok(value) => ok_json(&value),
+        Err(error) => CallToolResult::error(vec![Content::text(error.to_string())]),
+    }
 }
 
 /// Sends `notifications/progress` for one request; progress only ever increases.
@@ -66,26 +95,14 @@ impl FilmcraftMcp {
         let out = partial_output(&start);
         let mut rep = Reporter { peer: context.peer.clone(), token: context.meta.get_progress_token(), last: 0.0 };
         loop {
-            let state = self.job_state(job).await;
-            let finished = state.as_ref().is_none_or(|j| j["finished"].as_bool() == Some(true));
-            if let Some(j) = &state {
-                let (done, total) = (j["done"].as_f64().unwrap_or(0.0), j["total"].as_f64().unwrap_or(0.0));
-                rep.report(done, total, j["status"].as_str().unwrap_or_default()).await;
-            }
-            if finished {
-                let offline = state.as_ref().and_then(|j| j.get("offlineMedia").cloned());
-                let result = state.map(|j| j["result"].clone()).unwrap_or(Value::Null);
-                if let Some(e) = result.get("error").and_then(Value::as_str) {
-                    return CallToolResult::error(vec![Content::text(format!("export failed: {e}"))]);
-                }
-                let mut out = start;
-                if let Some(o) = out.as_object_mut() {
-                    o.insert("result".into(), result);
-                    if let Some(off) = offline {
-                        o.insert("offlineMedia".into(), off);
-                    }
-                }
-                return CallToolResult::success(vec![Content::text(serde_json::to_string_pretty(&out).unwrap_or_default())]);
+            let state = match self.job_state(job).await {
+                Ok(state) => state,
+                Err(e) => return CallToolResult::error(vec![Content::text(format!("could not check export job {job}: {e}"))]),
+            };
+            let (done, total) = (state["done"].as_f64().unwrap_or(0.0), state["total"].as_f64().unwrap_or(0.0));
+            rep.report(done, total, state["status"].as_str().unwrap_or_default()).await;
+            if state["finished"].as_bool() == Some(true) {
+                return export_reply(start, &state);
             }
             tokio::select! {
                 _ = context.ct.cancelled() => break,
@@ -93,21 +110,33 @@ impl FilmcraftMcp {
             }
         }
         // Cancelled: stop the encode at the next batch, wait for the worker, delete the partial file.
-        let _ = self.run("jobs.cancel", json!({"job": job})).await;
-        for _ in 0..600 {
-            if self.job_state(job).await.is_none_or(|j| j["finished"].as_bool() == Some(true)) {
-                break;
+        let terminal = tokio::time::timeout(Duration::from_secs(60), async {
+            let _ = self.run("jobs.cancel", json!({"job": job})).await;
+            loop {
+                if let Ok(state) = self.job_state(job).await
+                    && state["finished"].as_bool() == Some(true)
+                {
+                    break state;
+                }
+                tokio::time::sleep(POLL).await;
             }
-            tokio::time::sleep(POLL).await;
+        })
+        .await;
+        match terminal {
+            Ok(state) if state["result"]["error"] == "cancelled" => {
+                remove_partial(&out, started);
+                CallToolResult::error(vec![Content::text("cancelled")])
+            }
+            // Completion can win the race with cancellation. Preserve the output.
+            Ok(state) => export_reply(start, &state),
+            Err(_) => CallToolResult::error(vec![Content::text(format!("cancellation of export job {job} could not be confirmed"))]),
         }
-        remove_partial(&out, started);
-        CallToolResult::error(vec![Content::text("cancelled")])
     }
 
     /// The job's `jobs.list` entry.
-    async fn job_state(&self, job: u64) -> Option<Value> {
-        let jobs = self.run("jobs.list", json!({})).await.ok()?;
-        jobs.as_array()?.iter().find(|j| j["id"].as_u64() == Some(job)).cloned()
+    async fn job_state(&self, job: u64) -> Result<Value, AutomationError> {
+        let jobs = self.run("jobs.list", json!({})).await?;
+        find_job(&jobs, job).cloned()
     }
 }
 
@@ -199,6 +228,14 @@ fn is_sequence_extension(ext: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_job_or_result_cannot_report_a_successful_export() {
+        let jobs = json!([{"id": 8, "finished": true, "result": null}]);
+        assert!(find_job(&jobs, 7).is_err());
+        let state = find_job(&jobs, 8).unwrap();
+        assert!(completed_export(json!({"job": 8, "path": "out.mp4"}), state).is_err());
+    }
 
     /// The output of an export to `name` in `dir`.
     fn output(dir: &Path, name: &str, stills: Option<(usize, u64)>) -> Output {

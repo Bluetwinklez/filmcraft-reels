@@ -18,25 +18,9 @@ Headless mode also takes `--data-dir DIR` (user presets). Any other option is re
 there are no folder-confinement flags such as `--automation-read-root`, so the server can read
 and write wherever the user can.
 
-**Claude Code.** The repository's `.mcp.json` registers both servers (`filmcraft` = bridge,
-`filmcraft-headless` = demo). Both point at `target/release/filmcraft-cli`, so build it first:
-
-```sh
-cargo build --release -p filmcraft-cli -p filmcraft
-export FILMCRAFT_CONTROL_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
-./target/release/filmcraft --control 9886 &      # only for the bridge server
-claude                                           # approve the project MCP servers when asked
-```
-
-To register the server by hand, or for another MCP client, use the absolute binary path:
-
-```sh
-claude mcp add filmcraft-headless -- /abs/path/filmcraft/target/release/filmcraft-cli mcp --demo
-```
-
-```json
-{ "mcpServers": { "filmcraft": { "command": "/abs/path/filmcraft-cli", "args": ["mcp", "--bridge", "127.0.0.1:9886"] } } }
-```
+For setup in Codex, Claude Code, Antigravity and Gemini CLI, see
+[Connect an MCP client](mcp-clients.md). The repository's `.mcp.json` starts the headless demo only.
+Configure the desktop bridge when you want the client to edit the open app.
 
 ### Effect parameter replies
 
@@ -77,7 +61,7 @@ claude mcp add filmcraft -- filmcraft-cli mcp
 |---|---|---|
 | `command_list` | both | every command: id, label, menu, shortcut, params, enabled now (`filter`, `enabled_only`) |
 | `command_run` | both | run a command `{id, params}`; edits are undoable |
-| `command_batch` | both | run several commands in order `{steps: [{id, params}], stop_on_error}` → `{completed, failed, results}` |
+| `command_batch` | both | run up to 100 commands in order `{steps: [{id, params}], stop_on_error}` → `{completed, failed, results}`. Earlier edits remain applied when a later step fails. |
 | `doc_inspect` | both | the project tree and the active sequence in one call (`project_inspect` + `sequence_inspect`) |
 | `render_preview` | both | same as `render_frame` |
 | `project_inspect` | both | bins and items with ids, types, durations; active sequence |

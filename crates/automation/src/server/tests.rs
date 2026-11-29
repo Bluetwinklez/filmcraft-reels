@@ -110,9 +110,10 @@ async fn tools_are_titled_and_annotated() {
         }
     }
     let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
-    for want in ["command_list", "command_run", "command_batch", "doc_inspect", "render_preview", "project_inspect", "render_frame", "ui_click"] {
+    for want in ["command_list", "command_run", "command_batch", "doc_inspect", "render_preview", "project_inspect", "render_frame"] {
         assert!(names.contains(&want), "{want} not listed");
     }
+    assert!(names.iter().all(|name| !name.starts_with("ui_")));
     let ro = |n: &str| tools.iter().find(|t| t["name"] == n).map(|t| t["annotations"]["readOnlyHint"].clone());
     assert_eq!((ro("command_list"), ro("command_run")), (Some(json!(true)), Some(json!(false))));
 }
@@ -149,8 +150,15 @@ async fn strict_arguments_and_parse_errors() {
     let r = c.call(8, "doc_inspect", json!({})).await;
     let v: Value = serde_json::from_str(r["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
     assert!(v["project"].is_object() && v["sequence"].is_object(), "{v}");
+    assert_eq!(r["result"]["structuredContent"], v);
     let r = c.call(9, "render_preview", json!({"max_side": 64})).await;
     assert_eq!(r["result"]["content"][0]["type"], "image", "{r}");
+    let r = c.call(10, "command_run", json!({"id": "playhead.set", "params": 123})).await;
+    assert_eq!(r["result"]["isError"], true, "{r}");
+    assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains("expected a map"));
+    let steps = vec![json!({"id": "playhead.set"}); MAX_BATCH_STEPS + 1];
+    let r = c.call(11, "command_batch", json!({"steps": steps})).await;
+    assert!(r.to_string().contains("command_batch accepts at most 100 steps"), "{r}");
 }
 
 /// `filmcraft://document` and `filmcraft://commands` are listed and readable as JSON.

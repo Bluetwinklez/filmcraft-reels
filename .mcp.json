@@ -1,11 +1,8 @@
 {
   "mcpServers": {
-    "filmcraft": {
-      "command": "target/release/filmcraft-cli",
-      "args": ["mcp", "--bridge", "127.0.0.1:9886"]
-    },
     "filmcraft-headless": {
-      "command": "target/release/filmcraft-cli",
+      "type": "stdio",
+      "command": "${FILMCRAFT_MCP_EXECUTABLE:-target/debug/filmcraft-cli}",
       "args": ["mcp", "--demo"]
     }
   }
