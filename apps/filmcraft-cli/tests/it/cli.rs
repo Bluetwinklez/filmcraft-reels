@@ -38,6 +38,18 @@ fn version_after_global_options() {
 }
 
 #[test]
+fn mcp_refuses_to_start_without_both_roots() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_str().unwrap();
+    let missing_write = cli(&["mcp", "--automation-read-root", root]);
+    assert_eq!(missing_write.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&missing_write.stderr).contains("requires --automation-write-root"));
+    let missing_read = cli(&["mcp", "--automation-write-root", root]);
+    assert_eq!(missing_read.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&missing_read.stderr).contains("requires --automation-read-root"));
+}
+
+#[test]
 fn long_help_matches_help_command() {
     let reference = cli(&["help"]);
     assert!(reference.status.success());

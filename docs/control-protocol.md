@@ -9,7 +9,7 @@ start the desktop and bridge from that environment:
 ```sh
 export FILMCRAFT_CONTROL_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
 filmcraft --control 9886 &
-filmcraft-cli mcp --bridge 127.0.0.1:9886
+filmcraft-cli --bridge 127.0.0.1:9886 inspect
 ```
 
 The CLI / MCP bridge reads this variable automatically. Keep it private: don't put the value in
@@ -222,14 +222,13 @@ Ctrl), `Ctrl` (macOS ⌃), `Alt`, `Shift`. The dialog (Edit ▸ Keyboard Shortcu
 `shortcuts.*` (`shortcuts.key.K`, `shortcuts.cell.<command>`, `shortcuts.ok`, …).
 
 ## MCP
-`filmcraft-cli mcp` serves MCP on stdio: headless (in-process session; `--demo` / `--project p.fcproj`)
-or `--bridge 127.0.0.1:9886` to drive the running app. Tools: `command_list`, `command_run`,
+`filmcraft-cli mcp` serves a project-scoped in-process session on stdio. Pass the read and write
+root flags described in the [client setup](mcp-clients.md). Tools: `command_list`, `command_run`,
 `command_batch`, `doc_inspect`, `render_preview`, `project_inspect`, `sequence_inspect`, `media_import`,
-`render_frame`, `ui_inspect`, `ui_elements`, `ui_click`, `ui_drag`, `ui_key`, `ui_type`, `ui_screenshot`,
-`ui_control`; resources `filmcraft://document` and `filmcraft://commands`. The `ui_*` tools are
-advertised only by the bridge. `.mcp.json` registers the headless demo.
-The client retries only known read-only queries when it loses the reply. Inspect the editor before
-retrying an edit whose outcome could not be confirmed.
+`render_frame`, plus the `filmcraft://document` and `filmcraft://commands` resources.
+`.mcp.json` registers the headless demo with the repository as its read and write root.
+The trusted desktop control protocol remains available separately. Its CLI client retries only
+known read-only queries. Inspect the editor before retrying an edit whose outcome is uncertain.
 Annotations, argument checking, errors and export progress / cancellation:
 [agents.md § Conventions](agents.md#conventions).
 

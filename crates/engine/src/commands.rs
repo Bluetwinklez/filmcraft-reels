@@ -1940,12 +1940,16 @@ fn build() -> Vec<CommandSpec> {
                     }
                 }
             }
-            let ingest = match crate::proxies::ingest(s, &item_ids) {
-                Ok(v) => v,
-                Err(e) => {
-                    errors.push(format!("ingest: {e}"));
-                    Value::Null
+            let ingest = if s.services.native_project_io() {
+                match crate::proxies::ingest(s, &item_ids) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        errors.push(format!("ingest: {e}"));
+                        Value::Null
+                    }
                 }
+            } else {
+                Value::Null
             };
             let mut out = if !ingest.is_null() {
                 json!({"items": ids, "sequences": sequences, "documents": reports, "errors": errors, "ingest": ingest})
@@ -5482,6 +5486,7 @@ pub(crate) fn install_project(s: &mut Session, mut proj: filmcraft_project::Proj
     s.state.active_sequence = first;
     s.state.open_sequences = first.into_iter().collect();
     if let Some(p) = &path
+        && s.services.native_project_io()
         && !cfg!(target_arch = "wasm32")
     {
         s.previews.set_dir(Some(crate::project_tools::previews_dir_for(&s.project, p, &s.prefs.auto_save.scratch_folders)));
@@ -5492,7 +5497,9 @@ pub(crate) fn install_project(s: &mut Session, mut proj: filmcraft_project::Proj
     s.saved_revision = if clean { s.revision } else { 0 };
     s.loaded_schema = filmcraft_format::SCHEMA_VERSION;
     s.events.push(crate::Event::ProjectChanged { revision: s.revision });
-    crate::project_tools::warn_untrusted_scratch(s);
+    if s.services.native_project_io() {
+        crate::project_tools::warn_untrusted_scratch(s);
+    }
 }
 
 fn open_project(s: &mut Session, path: &str) -> Result<Value> {

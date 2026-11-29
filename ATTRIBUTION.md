@@ -5,6 +5,12 @@ a `<file>.attribution` sidecar with full details. The rules are in [clean-room.m
 iconography, images or other Adobe assets; open licences only; every asset attributed.
 `cargo xtask assets` checks that this index and the sidecars cover every asset in the repository.
 
+## Code dependencies
+
+| Dependency | Author | Source | Licence |
+|---|---|---|---|
+| `winapi-util` 0.1.11 | Andrew Gallant and contributors | [Crates.io package](https://crates.io/crates/winapi-util/0.1.11) | MIT OR Unlicense |
+
 ## Asset files
 
 | Asset | Author | Source | Licence |

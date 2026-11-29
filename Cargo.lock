@@ -2897,6 +2897,7 @@ dependencies = [
  "craft-control-protocol",
  "craft-jsonrpc",
  "filmcraft-engine",
+ "filmcraft-media",
  "filmcraft-time",
  "image",
  "rmcp",
@@ -2906,6 +2907,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "winapi-util",
 ]
 
 [[package]]

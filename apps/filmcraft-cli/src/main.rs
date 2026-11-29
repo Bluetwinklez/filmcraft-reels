@@ -98,7 +98,8 @@ SUBCOMMANDS
                                 media info as JSON, with MXF / Ogg / BWF details; with
                                 --image-sequence <media> is the first numbered still of a sequence
   bench-decode <media> [--frames N]
-  mcp                           MCP server on stdio (headless, or --bridge to the live app)
+  mcp                           Project-scoped MCP server on stdio
+         --automation-read-root DIR --automation-write-root DIR
   help                          this text
   --version                     print the version
 
@@ -573,16 +574,24 @@ async fn cli_render(a: &Args) {
 }
 
 async fn cli_mcp(a: &Args) {
-    if let Some(opt) = a.unknown_opt(&["--bridge", "--project", "--demo", "--data-dir"]) {
+    if let Some(opt) = a.unknown_opt(&["--bridge", "--project", "--demo", "--automation-read-root", "--automation-write-root"]) {
         usage(format!("unknown mcp option `{opt}`"));
     }
-    let server = match a.opt("--bridge") {
-        Some(addr) => filmcraft_automation::FilmcraftMcp::bridge(addr).unwrap_or_else(|e| usage(e)),
-        None => match Backend::open(a) {
-            Backend::Local(s) => filmcraft_automation::FilmcraftMcp::headless(*s),
-            Backend::Bridge(_) => usage("mcp: use --bridge ADDR to drive a running app"),
-        },
-    };
+    if a.flag("--bridge") {
+        usage("mcp: the desktop bridge cannot enforce project file access; use a scoped headless session");
+    }
+    let read = a.opt("--automation-read-root").unwrap_or_else(|| usage("mcp requires --automation-read-root DIR"));
+    let write = a.opt("--automation-write-root").unwrap_or_else(|| usage("mcp requires --automation-write-root DIR"));
+    let scope = filmcraft_automation::ProjectScope::new(read, write).unwrap_or_else(|error| usage(format!("mcp project roots: {error}")));
+    let server = filmcraft_automation::FilmcraftMcp::scoped(scope);
+    if let Some(path) = a.opt("--project") {
+        if a.flag("--demo") {
+            usage("mcp: choose --project or --demo");
+        }
+        server.run("file.open", json!({"path": path})).await.unwrap_or_else(|error| fail(error));
+    } else if a.flag("--demo") {
+        server.run("file.openDemoProject", json!({})).await.unwrap_or_else(|error| fail(error));
+    }
     if let Err(e) = server.serve_stdio().await {
         fail(format!("mcp: {e}"));
     }

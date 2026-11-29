@@ -7,20 +7,13 @@ FilmCraft from an agent. Part 2 covers developing FilmCraft as an agent.
 
 ## 1. MCP server
 
-`filmcraft-cli mcp` serves MCP on stdio. It has two modes:
-
-| Mode | Command | What it drives |
-|---|---|---|
-| Headless | `filmcraft-cli mcp --demo` or `--project p.fcproj` (neither = empty project) | an in-process engine session, no window |
-| Bridge | `filmcraft-cli mcp --bridge 127.0.0.1:9886` | the running desktop app started with `filmcraft --control 9886` |
-
-Headless mode also takes `--data-dir DIR` (user presets). Any other option is rejected (exit 2):
-there are no folder-confinement flags such as `--automation-read-root`, so the server can read
-and write wherever the user can.
+`filmcraft-cli mcp` serves a project-scoped headless session over stdio. Both
+`--automation-read-root` and `--automation-write-root` are required. Add `--demo` for the
+built-in example or `--project p.fcproj` to load a project within the read root.
 
 For setup in Codex, Claude Code, Antigravity and Gemini CLI, see
-[Connect an MCP client](mcp-clients.md). The repository's `.mcp.json` starts the headless demo only.
-Configure the desktop bridge when you want the client to edit the open app.
+[Connect an MCP client](mcp-clients.md). The repository's `.mcp.json` starts a headless demo
+scoped to the repository.
 
 ### Effect parameter replies
 
@@ -48,37 +41,22 @@ The release packages ship `filmcraft-cli` alongside the desktop app, so no build
 | Linux (deb, rpm) | `/usr/bin/filmcraft-cli` |
 | macOS | the separate `filmcraft-cli-<version>-macos-<arch>.zip` release asset (the `.app` holds only the desktop app) |
 
-```sh
-# Windows (PowerShell), default install folder
-claude mcp add filmcraft -- "$env:LOCALAPPDATA\Programs\ArtCraft\FilmCraft\filmcraft-cli.exe" mcp
-# Linux, or macOS with the CLI unzipped onto PATH
-claude mcp add filmcraft -- filmcraft-cli mcp
-```
+Use the executable's path in the [client configuration](mcp-clients.md).
 
 ### Tools
 
-| Tool | Modes | Purpose |
-|---|---|---|
-| `command_list` | both | every command: id, label, menu, shortcut, params, enabled now (`filter`, `enabled_only`) |
-| `command_run` | both | run a command `{id, params}`; edits are undoable |
-| `command_batch` | both | run up to 100 commands in order `{steps: [{id, params}], stop_on_error}` → `{completed, failed, results}`. Earlier edits remain applied when a later step fails. |
-| `doc_inspect` | both | the project tree and the active sequence in one call (`project_inspect` + `sequence_inspect`) |
-| `render_preview` | both | same as `render_frame` |
-| `project_inspect` | both | bins and items with ids, types, durations; active sequence |
-| `sequence_inspect` | both | the active sequence: tracks, clips (`start` / `end` and `sourceIn` / `sourceOut` in ticks, frames, `speed`, `reverse`: the clip plays its `sourceIn` to `sourceOut` stretch backward, `gainDb`), effects, transitions, markers (name and `comment`), playhead, selection |
-| `media_import` | both | import files by absolute path (`paths`, an array; optional `bin`, `image_sequence`) |
-| `render_frame` | both | PNG of the program frame at `seconds` (headless renders; bridge screenshots the Program monitor). Read-only: the playhead and selection are left as they were. Parallel bridge calls take turns, so each returns its own frame |
-| `ui_inspect` | bridge | UI state: tool, workspace, panels, zoom, playback, fps |
-| `ui_elements` | bridge | on-screen interactive elements with id, label and rect (`prefix` filter) |
-| `ui_click` | bridge | click by `id` or `x`,`y`; `button`, `count`, `modifiers` |
-| `ui_drag` | bridge | press–move–release between points or element ids |
-| `ui_key` | bridge | key or shortcut: `Space`, `Cmd+K`, `Shift+Delete` |
-| `ui_type` | bridge | type text into the focused field |
-| `ui_screenshot` | bridge | PNG of the window or one `panel` |
-| `ui_control` | bridge | call any control-channel method directly (`ui.set`, `ui.scroll`, `ui.timeline.locate`, …) |
+| Tool | Purpose |
+|---|---|
+| `command_list` | allowed commands with id, label, params and live availability |
+| `command_run` | run one allowed command with `{id, params}` |
+| `command_batch` | run up to 100 commands in order; earlier edits remain applied when a later step fails |
+| `doc_inspect` | the project tree and the active sequence |
+| `project_inspect` | bins and items with ids, types and durations |
+| `sequence_inspect` | tracks, clips, effects, transitions, markers, playhead and selection |
+| `media_import` | import media using paths inside the project |
+| `render_preview`, `render_frame` | PNG of the program frame without moving the playhead |
 
-Typical loop: `project_inspect` / `sequence_inspect` → get ids → `command_run` → `render_frame` or
-`ui_screenshot` → look at the result → `edit.undo` if it's wrong.
+Typical loop: inspect the project, find item IDs, run an edit, and review a frame preview.
 
 ### Conventions
 
@@ -86,15 +64,13 @@ The server follows a few conventions that make it predictable for agents. They a
 FilmCraft-specific: the sibling craft apps' MCP servers can follow the same ones, so an agent that has
 driven one app can drive the others.
 
-- **Core tools.** `command_list`, `command_run`, `command_batch`, `doc_inspect` and `render_preview`
-  work in both modes. The FilmCraft tools above stay as they are.
 - **Titles and annotations.** Every tool has a `title` and the four MCP hints (`readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`), so a client can let the read-only tools
   (lists, inspects, renders, screenshots) run without asking and ask before edits. When you add a
   tool, set them in its `#[tool(...)]` attribute; a test checks every listed tool.
 - **Strict arguments.** An unknown tool argument is a JSON-RPC `-32602` error that names it and the
   accepted ones (`unknown argument "filtr" for command_list; expected: enabled_only, filter`), not a
-  silently ignored key. `command_run.params` goes to the command unchanged.
+  silently ignored key. The server validates file paths before passing them to the engine.
 - **Errors.** A failing command is an `isError` result with the engine's message. A line that is not
   JSON gets a `-32700` parse error (id `null`) and the server keeps serving. A command that panics is
   reported as `internal error: …`, and the session stays usable.
