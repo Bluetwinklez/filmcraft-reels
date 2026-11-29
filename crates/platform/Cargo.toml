@@ -33,6 +33,9 @@ filmcraft-isobmff = { workspace = true }
 filmcraft-time = { workspace = true }
 log = { workspace = true }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+craft-video = { workspace = true, features = ["threads"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 # pthread_set_qos_class_self_np for background job threads (thread_priority; MIT OR Apache-2.0,
 # already in the lockfile)

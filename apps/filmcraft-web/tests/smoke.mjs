@@ -148,6 +148,10 @@ try {
   const te = Date.now();
   await until(`filmcraft.execute("jobs.list").then(js => js.some(j => j.id === ${ex.job} && j.finished))`, 300000, 250);
   report.steps.export = { job: ex.job, ms: Date.now() - te, jobs: await js("filmcraft.execute('jobs.list')"), files: await js("filmcraft.files()") };
+  const completed = report.steps.export.jobs.find((job) => job.id === ex.job);
+  if (!(completed?.result?.frames > 0)) throw new Error("web export produced no frames: " + JSON.stringify(completed));
+  const box = await js(`filmcraft.readFile(${JSON.stringify(completed.result.path)}).then(bytes => String.fromCharCode(...bytes.slice(4, 8)))`);
+  if (box !== "ftyp") throw new Error("web export produced an invalid MP4 header");
   await sleep(1000);
   report.steps.export.downloads = readdirSync(downloads).filter((f) => !f.endsWith(".crdownload")).map((f) => ({ f, bytes: statSync(join(downloads, f)).size }));
   report.steps.export.screenshot = await shot("04-exported");
