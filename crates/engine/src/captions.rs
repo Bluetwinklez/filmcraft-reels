@@ -432,6 +432,35 @@ pub fn commands() -> Vec<CommandSpec> {
             },
         ),
         spec(
+            "captions.styleVertical",
+            "Apply Vertical Caption Style",
+            &["Sequence", "Captions"],
+            None,
+            r#"{"track":id|"C1"?}"#,
+            |s| {
+                has_caption_track(s)?;
+                if s.active_sequence().is_some_and(|seq| seq.settings.height > seq.settings.width) {
+                    Ok(())
+                } else {
+                    Err("this caption style requires a portrait sequence".into())
+                }
+            },
+            |s, p| {
+                let mut style = json!({
+                    "size": 44, "fontStyle": "Bold", "color": "#ffffff", "align": "center", "anchor": "bottom",
+                    "margin": 0.22, "background": false, "outline": 3, "outlineColor": "#000000"
+                });
+                if let Some(track) = p.get("track") {
+                    if !track.is_u64() && !track.is_string() {
+                        return Err(bad("captions.styleVertical", "`track` must be a track id or name"));
+                    }
+                    style["track"] = track.clone();
+                }
+                let set_style = crate::commands::find("captions.setStyle").ok_or_else(|| EngineError::UnknownCommand("captions.setStyle".into()))?;
+                (set_style.run)(s, &style)
+            },
+        ),
+        spec(
             "captions.add",
             "Add Caption at Playhead",
             &["Sequence", "Captions"],
