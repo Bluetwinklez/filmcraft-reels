@@ -16,6 +16,15 @@ const JOB_POLL: Duration = Duration::from_millis(250);
 /// Idle connections kept for reuse; the app serves at most 16 at once.
 const MAX_IDLE: usize = 4;
 
+/// After a socket error, the app may already have applied the request. Retry only queries.
+fn retryable(method: &str, params: &Value) -> bool {
+    match method {
+        "ui.inspect" | "ui.elements" | "engine.commands" | "ui.menu.list" => true,
+        "engine.execute" => matches!(params["command"].as_str(), Some("command.list" | "project.inspect" | "sequence.inspect" | "jobs.list")),
+        _ => false,
+    }
+}
+
 type Conn = (BufReader<tokio::net::tcp::OwnedReadHalf>, tokio::net::tcp::OwnedWriteHalf);
 
 pub struct BridgeClient {
@@ -54,32 +63,23 @@ impl BridgeClient {
         if let Some(p) = params.as_object_mut() {
             p.insert("wait".into(), json!(false));
         }
-        let mut start = self.call("engine.execute", json!({"command": id, "params": params})).await?;
-        let Some(job) = start.get("job").and_then(Value::as_u64) else { return Ok(start) };
-        let (result, offline) = loop {
+        let start = self.call("engine.execute", json!({"command": id, "params": params})).await?;
+        let Some(job) = start.get("job").and_then(Value::as_u64) else {
+            return Err(AutomationError::Other(format!("{id} started no job: {start}")));
+        };
+        loop {
             tokio::time::sleep(JOB_POLL).await;
             let jobs = self.call("engine.execute", json!({"command": "jobs.list", "params": {}})).await?;
-            let Some(j) = jobs.as_array().and_then(|a| a.iter().find(|j| j["id"].as_u64() == Some(job))).cloned() else {
-                break (Value::Null, None);
-            };
+            let j = crate::long_job::find_job(&jobs, job)?;
             if j["finished"].as_bool() == Some(true) {
-                break (j["result"].clone(), j.get("offlineMedia").cloned());
-            }
-        };
-        if let Some(e) = result.get("error").and_then(Value::as_str) {
-            return Err(AutomationError::App(format!("export failed: {e}")));
-        }
-        if let Some(o) = start.as_object_mut() {
-            o.insert("result".into(), result);
-            if let Some(off) = offline {
-                o.insert("offlineMedia".into(), off);
+                return crate::long_job::completed_export(start, j);
             }
         }
-        Ok(start)
     }
 
     /// Call a control method; returns `result` or the app's error.
     pub async fn call(&self, method: &str, params: Value) -> Result<Value, AutomationError> {
+        let retry = retryable(method, &params);
         for attempt in 0..2 {
             // A retry gets a fresh connection: the failed one may have been closed by an app restart.
             let idle = if attempt == 0 { self.idle.lock().await.pop() } else { None };
@@ -139,7 +139,10 @@ impl BridgeClient {
                     drop(idle);
                     return craft_control_protocol::reply_result(&v).map_err(AutomationError::App);
                 }
-                Err(_) if attempt == 0 => {}
+                Err(_) if attempt == 0 && retry => {}
+                Err(e) if !retry => {
+                    return Err(AutomationError::Bridge(format!("{method}: outcome could not be confirmed ({e}). Inspect the editor before retrying.")));
+                }
                 Err(e) => return Err(e),
             }
         }
@@ -395,6 +398,20 @@ mod tests {
             let b = BridgeClient::new(addr).unwrap();
             let e = b.call("ui.inspect", json!({})).await.unwrap_err();
             assert!(e.to_string().contains("closed the connection without a reply"), "read_first={read_first}: {e}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_mutation_with_a_lost_reply_is_not_replayed() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = BridgeClient::new(listener.local_addr().unwrap().to_string()).unwrap();
+        let request = tokio::spawn(async move { client.execute("file.newVerticalSequence", json!({})).await });
+        let (stream, _) = listener.accept().await.unwrap();
+        let line = BufReader::new(stream).lines().next_line().await.unwrap().unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&line).unwrap()["params"]["command"], "file.newVerticalSequence");
+        tokio::select! {
+            result = request => assert!(result.unwrap().unwrap_err().to_string().contains("outcome could not be confirmed")),
+            retry = listener.accept() => panic!("unexpected retry after the app received the edit: {retry:?}"),
         }
     }
 

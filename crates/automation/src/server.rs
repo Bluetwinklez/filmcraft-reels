@@ -14,6 +14,9 @@ use serde_json::{Value, json};
 
 use crate::{AutomationError, BridgeClient, png_rgba};
 
+const BRIDGE_TOOLS: &[&str] = &["ui_inspect", "ui_elements", "ui_click", "ui_drag", "ui_key", "ui_type", "ui_screenshot", "ui_control"];
+const MAX_BATCH_STEPS: usize = 100;
+
 pub enum Backend {
     Headless(Arc<Mutex<Session>>),
     Bridge(Arc<BridgeClient>),
@@ -57,7 +60,7 @@ pub struct RunParams {
     pub id: String,
     /// Parameters object (see `params` in `command_list`).
     #[serde(default)]
-    pub params: Option<Value>,
+    pub params: Option<serde_json::Map<String, Value>>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -66,12 +69,13 @@ pub struct BatchStep {
     pub id: String,
     /// Parameters object.
     #[serde(default)]
-    pub params: Option<Value>,
+    pub params: Option<serde_json::Map<String, Value>>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct BatchParams {
-    /// Commands to run in order.
+    /// Commands to run in order (at most 100).
+    #[schemars(length(max = 100))]
     pub steps: Vec<BatchStep>,
     /// Stop at the first failing step (default true).
     #[serde(default)]
@@ -182,8 +186,12 @@ pub struct ControlParams {
     pub params: Option<Value>,
 }
 
-fn ok_json(v: &Value) -> CallToolResult {
-    CallToolResult::success(vec![Content::text(serde_json::to_string_pretty(v).unwrap_or_default())])
+pub(crate) fn ok_json(v: &Value) -> CallToolResult {
+    let mut result = CallToolResult::success(vec![Content::text(serde_json::to_string_pretty(v).unwrap_or_default())]);
+    if v.is_object() {
+        result.structured_content = Some(v.clone());
+    }
+    result
 }
 fn fail(e: impl std::fmt::Display) -> CallToolResult {
     CallToolResult::error(vec![Content::text(e.to_string())])
@@ -200,7 +208,11 @@ fn wrap(r: Result<Value, AutomationError>) -> Result<CallToolResult, McpError> {
 
 impl FilmcraftMcp {
     pub fn headless(session: Session) -> Self {
-        Self { backend: Arc::new(Backend::Headless(Arc::new(Mutex::new(session)))), render_lock: Arc::default(), tool_router: Self::tool_router() }
+        let mut tool_router = Self::tool_router();
+        for tool in BRIDGE_TOOLS {
+            tool_router.remove_route(tool);
+        }
+        Self { backend: Arc::new(Backend::Headless(Arc::new(Mutex::new(session)))), render_lock: Arc::default(), tool_router }
     }
     pub fn bridge(addr: &str) -> Result<Self, AutomationError> {
         Ok(Self { backend: Arc::new(Backend::Bridge(Arc::new(BridgeClient::new(addr)?))), render_lock: Arc::default(), tool_router: Self::tool_router() })
@@ -319,19 +331,22 @@ impl FilmcraftMcp {
         annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = false, open_world_hint = false)
     )]
     async fn command_run(&self, Parameters(p): Parameters<RunParams>) -> Result<CallToolResult, McpError> {
-        wrap(self.run(&p.id, p.params.unwrap_or(json!({}))).await)
+        wrap(self.run(&p.id, Value::Object(p.params.unwrap_or_default())).await)
     }
 
     #[tool(
         title = "Run several commands",
-        description = "Run several commands in order: {steps: [{id, params?}], stop_on_error?: true}. Returns {completed, failed, results: [{ok, result | error}]}; each edit is its own undo step.",
+        description = "Run up to 100 commands in order. Returns {completed, failed, results: [{ok, result | error}]}. Undoable edits are recorded individually.",
         annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = false, open_world_hint = false)
     )]
     async fn command_batch(&self, Parameters(p): Parameters<BatchParams>) -> Result<CallToolResult, McpError> {
+        if p.steps.len() > MAX_BATCH_STEPS {
+            return Err(McpError::invalid_params(format!("command_batch accepts at most {MAX_BATCH_STEPS} steps"), None));
+        }
         let stop = p.stop_on_error.unwrap_or(true);
         let (mut completed, mut failed, mut results) = (0u32, 0u32, Vec::new());
         for st in p.steps {
-            match self.run(&st.id, st.params.unwrap_or(json!({}))).await {
+            match self.run(&st.id, Value::Object(st.params.unwrap_or_default())).await {
                 Ok(v) => {
                     completed += 1;
                     results.push(json!({"ok": true, "result": v}));
@@ -346,7 +361,9 @@ impl FilmcraftMcp {
             }
         }
         let v = json!({"completed": completed, "failed": failed, "results": results});
-        Ok(if failed > 0 { CallToolResult::error(vec![Content::text(v.to_string())]) } else { ok_json(&v) })
+        let mut result = ok_json(&v);
+        result.is_error = Some(failed > 0);
+        Ok(result)
     }
 
     #[tool(
@@ -579,7 +596,7 @@ impl FilmcraftMcp {
     }
 }
 
-const INSTRUCTIONS: &str = "FilmCraft video editor (Premiere Pro-class). Every edit is an engine command: `command_list` to discover ids/params, `command_run` to execute (undoable; `command_batch` runs several). `doc_inspect` (or `project_inspect`/`sequence_inspect`) returns ids you can pass to commands; `render_preview` shows the result. In bridge mode the `ui_*` tools drive the live app: `ui_elements` lists clickable ids, `ui_click`/`ui_drag`/`ui_key` operate it, `ui_screenshot` shows it. Time is in ticks: 254016000000 per second (commands also accept `seconds`, `frame` or `timecode`).";
+const INSTRUCTIONS: &str = "FilmCraft video editor. Use `command_list` to discover command ids and parameters, `command_run` to execute them, and `doc_inspect` to find project item ids. Use `render_preview` to check the output. A failed batch may have applied earlier steps. Time is in ticks: 254016000000 per second; many commands also accept seconds, frames or timecode.";
 
 /// Resources: the project (as `doc_inspect`) and the command catalog (as `command_list`).
 const DOCUMENT_URI: &str = "filmcraft://document";
@@ -597,7 +614,11 @@ impl ServerHandler for FilmcraftMcp {
     fn get_info(&self) -> rmcp::model::ServerConfig {
         rmcp::model::ServerConfig::new(rmcp::model::ServerCapabilities::builder().enable_tools().enable_resources().build())
             .with_server_info(rmcp::model::Implementation::new("filmcraft", env!("CARGO_PKG_VERSION")))
-            .with_instructions(INSTRUCTIONS.to_string())
+            .with_instructions(if self.bridge_client().is_some() {
+                format!("{INSTRUCTIONS} The desktop bridge also exposes ui_* tools. Use ui_elements to discover controls and ui_screenshot to inspect the live editor.")
+            } else {
+                format!("{INSTRUCTIONS} This session edits an in-process project. Save it explicitly with file.saveAs to keep changes after the session ends.")
+            })
     }
 
     /// Strict arguments and long exports in front of the tool router.
