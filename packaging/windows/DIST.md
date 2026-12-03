@@ -41,3 +41,5 @@ GitHub, elle tetikleme için iş akışı dosyasının varsayılan dalda bulunma
 ## Pilot sonucu
 
 3 Aralık 2026 itibarıyla pilot çalıştırılmadı. Kaynak depoda GitHub Actions devre dışıydı. GitHub oturumuyla iki yayın deposu çözümlenemedi, `DIST_RELEASES_TOKEN` tanımlı görünmüyordu ve erişilebilir bir Windows Sandbox ya da anlık görüntülü Windows VM doğrulanamadı. Kaynak deponun `release.yml` iş akışı için GitHub API'de 0 zamanlanmış çalışma bulundu ve raporlanabilir runner süresi yoktu.
+
+Sabit `craft-update` revizyonu, MSI ürün kodunu çözerken yalnızca `Publisher=Learning Machines LLC` kayıtlarını aday kabul ediyor. Pilotun `Bluetwinklez` yayıncısı bu filtreye uymuyor. [Karar kaydı](https://github.com/Bluetwinklez/craft-updater/issues/1) çözülene kadar uygulama içi kurulumun başarılı olduğu varsayılamaz. İki işin sertifika konu adı aynı kalır. Güncelleyici imza denetiminde sertifika parmak izi yerine konu adını karşılaştırıyor.
