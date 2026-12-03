@@ -315,6 +315,32 @@ fn run_keep_going_reports_failures() {
 }
 
 #[test]
+fn a_previous_queue_failure_does_not_fail_a_new_export() {
+    use std::io::BufRead;
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let worker = std::thread::spawn(move || {
+        let (connection, _) = listener.accept().unwrap();
+        connection.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        let mut stream = connection.try_clone().unwrap();
+        for line in std::io::BufReader::new(connection).lines() {
+            let request: Value = serde_json::from_str(&line.unwrap()).unwrap();
+            let reply = json!({"id": request["id"], "ok": true, "result": {"added": [2], "items": [
+                {"id": 1, "status": "failed", "path": "previous.wav"},
+                {"id": 2, "status": "done", "path": "new.wav"}
+            ]}});
+            writeln!(stream, "{reply}").unwrap();
+        }
+    });
+    let result = cli(&["--bridge", &addr, "--compact", "export", "new.wav", "--format", "wav", "--queue"]);
+    let message = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{message}");
+    assert!(message.contains("exported new.wav"), "{message}");
+    assert!(!message.contains("previous.wav"), "{message}");
+    worker.join().unwrap();
+}
+
+#[test]
 fn export_wav_waits_for_job() {
     let dir = private_dir("fc-cli-x");
     let out = dir.join("still.wav");
