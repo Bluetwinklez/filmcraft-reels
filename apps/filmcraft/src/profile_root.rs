@@ -97,6 +97,10 @@ fn installation_boundary(platform: Platform, exe: &Path) -> Result<PathBuf, Stri
     Ok(parent.to_path_buf())
 }
 
+/// The app folders under `ArtCraft` that the Windows MSI installs into by default: this
+/// distribution's (`packaging/windows/install-policy.json` `name`) and the official FilmCraft's.
+const MSI_APP_FOLDERS: [&str; 2] = ["FilmCraft Reels", "FilmCraft"];
+
 fn forbidden_roots(platform: Platform, env: &impl Fn(&str) -> Option<OsString>, exe: &Path) -> Result<Vec<PathBuf>, String> {
     let mut roots = match platform {
         Platform::Windows => {
@@ -104,12 +108,15 @@ fn forbidden_roots(platform: Platform, env: &impl Fn(&str) -> Option<OsString>, 
             // %LOCALAPPDATA%\FilmCraft is fenced as well, so no future local cache can land there.
             let mut roots =
                 ["APPDATA", "LOCALAPPDATA"].into_iter().map(|key| required_base(env, key).map(|p| p.join("FilmCraft"))).collect::<Result<Vec<_>, _>>()?;
-            // The MSI's default per-user and per-machine folders (install-policy.wxi). A custom
+            // The MSI's default per-user and per-machine folders (install-policy.wxi), this
+            // distribution's and the official FilmCraft's, which can share the machine. A custom
             // install folder is not known here; the executable's own folder is fenced below.
-            roots.push(required_base(env, "LOCALAPPDATA")?.join("Programs").join("ArtCraft").join("FilmCraft"));
-            for key in ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"] {
-                if let Some(base) = env(key).filter(|v| !v.is_empty()) {
-                    roots.push(absolute(PathBuf::from(base), key)?.join("ArtCraft").join("FilmCraft"));
+            for app in MSI_APP_FOLDERS {
+                roots.push(required_base(env, "LOCALAPPDATA")?.join("Programs").join("ArtCraft").join(app));
+                for key in ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"] {
+                    if let Some(base) = env(key).filter(|v| !v.is_empty()) {
+                        roots.push(absolute(PathBuf::from(base), key)?.join("ArtCraft").join(app));
+                    }
                 }
             }
             roots
@@ -552,14 +559,18 @@ mod tests {
     fn windows_default_msi_install_folders_are_fenced() {
         let mut fixture = Fixture::new();
         let local = PathBuf::from(fixture.get("LOCALAPPDATA").unwrap());
-        let per_user = local.join("Programs").join("ArtCraft").join("FilmCraft");
-        assert!(fixture.refuse(Platform::Windows, &per_user.join("nightly")).contains("overlap"));
+        for app in MSI_APP_FOLDERS {
+            let per_user = local.join("Programs").join("ArtCraft").join(app);
+            assert!(fixture.refuse(Platform::Windows, &per_user.join("nightly")).contains("overlap"), "{app}");
+        }
         for key in ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"] {
             let base = fixture.root.join(format!("machine {key}"));
             fixture.env.insert(key.into(), base.clone().into_os_string());
-            let machine = base.join("ArtCraft").join("FilmCraft");
-            assert!(fixture.refuse(Platform::Windows, &machine.join("nightly")).contains("overlap"));
-            assert!(!machine.exists());
+            for app in MSI_APP_FOLDERS {
+                let machine = base.join("ArtCraft").join(app);
+                assert!(fixture.refuse(Platform::Windows, &machine.join("nightly")).contains("overlap"), "{app}");
+                assert!(!machine.exists());
+            }
         }
         let sibling = local.join("Programs").join("ArtCraft").join("ArtCraftLauncher").join("nightly").join("filmcraft");
         assert!(fixture.check(Platform::Windows, &sibling).is_ok(), "the Launcher's own Programs sibling is not FilmCraft's install");
