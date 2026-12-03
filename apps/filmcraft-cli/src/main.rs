@@ -445,6 +445,9 @@ async fn cli_run(a: &Args) {
                 outln!("{}", json!({"line": n + 1, "id": id, "ok": false, "error": e}));
                 failed += 1;
                 if !a.flag("--keep-going") {
+                    if a.flag("--save") || a.opt("--save-as").is_some() {
+                        eprintln!("filmcraft-cli: line {} failed, so the final save was skipped. Use --keep-going to save edits from successful lines.", n + 1);
+                    }
                     std::process::exit(1);
                 }
             }

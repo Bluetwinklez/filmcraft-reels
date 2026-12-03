@@ -286,6 +286,23 @@ fn exec_save_as_then_reopen() {
 }
 
 #[test]
+fn failed_run_reports_the_skipped_final_save() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("project.fcproj");
+    let path = project.to_str().unwrap();
+    json_out(&cli(&["--demo", "exec", "file.newBin", "name=Before", "--save-as", path]));
+    let before = std::fs::read(&project).unwrap();
+    let script = dir.path().join("edit.jsonl");
+    std::fs::write(&script, concat!("{\"id\":\"file.newBin\",\"params\":{\"name\":\"Pilot edit\"}}\n", "{\"id\":\"no.such\"}\n")).unwrap();
+
+    let result = cli(&["--project", path, "--save", "run", script.to_str().unwrap()]);
+    assert_eq!(result.status.code(), Some(1));
+    assert_eq!(std::fs::read(&project).unwrap(), before);
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("line 2 failed, so the final save was skipped"), "{stderr}");
+}
+
+#[test]
 fn run_keep_going_reports_failures() {
     let mut child = crate::filmcraft_command().args(["--demo", "--keep-going", "run", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(b"{\"id\":\"no.such\"}\n{\"id\":\"file.newBin\",\"params\":{\"name\":\"x\"}}\n").unwrap();
