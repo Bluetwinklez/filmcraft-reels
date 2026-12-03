@@ -7,9 +7,12 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
 /// FilmCraft as craft-update knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon.
+/// prompt shows both, and an AppImage's menu entry gets the icon. Updates come from this
+/// distribution's own public releases (`build.rs`: `FILMCRAFT_UPDATE_REPO` at build time, else
+/// `Bluetwinklez/filmcraft-releases`), never from the official FilmCraft repository.
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
+    repo: env!("FILMCRAFT_UPDATE_REPO_RESOLVED"),
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.filmcraft.png")),
     accent: Some([0x8b, 0x5c, 0xf6]),
     ..craft_update::suite::FILMCRAFT

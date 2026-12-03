@@ -6,12 +6,24 @@
 //!   JSON says the entry was verified (`people_entry`).
 //!
 //! A missing or malformed file gives empty tables (or no names) and a warning.
+//!
+//! It also resolves the repository the updater reads releases from: `FILMCRAFT_UPDATE_REPO` at
+//! build time (a test channel), else this distribution's stable releases. Nothing reads it at run
+//! time, so an installed copy cannot be pointed at another source. An official `storytold/`
+//! repository or a value that is not `<owner>/<repo>` fails the build.
 
 use std::fmt::Write as _;
 
 use serde_json::Value;
 
+/// The stable channel: this distribution's public release repository.
+const DEFAULT_UPDATE_REPO: &str = "Bluetwinklez/filmcraft-releases";
+
 fn main() {
+    if let Err(e) = update_repo() {
+        println!("cargo::error={e}");
+        return;
+    }
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contributors");
     let json = read(&dir.join("contributors.json"), "the About window shows no contributors", |t| serde_json::from_str::<Value>(t).map_err(|e| e.to_string()))
         .unwrap_or(Value::Null);
@@ -98,4 +110,27 @@ fn generate(json: &Value, people: &toml::Table) -> String {
     }
     let _ = writeln!(o, "];");
     o
+}
+
+/// Passes the update repository to the crate as `FILMCRAFT_UPDATE_REPO_RESOLVED`.
+fn update_repo() -> Result<(), String> {
+    println!("cargo::rerun-if-env-changed=FILMCRAFT_UPDATE_REPO");
+    let repo = match std::env::var("FILMCRAFT_UPDATE_REPO") {
+        Ok(v) => v,
+        Err(std::env::VarError::NotPresent) => DEFAULT_UPDATE_REPO.to_string(),
+        Err(e) => return Err(format!("FILMCRAFT_UPDATE_REPO: {e}")),
+    };
+    let valid_part = |p: &str| !p.is_empty() && p != "." && p != ".." && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    let mut parts = repo.split('/');
+    let (Some(owner), Some(name), None) = (parts.next(), parts.next(), parts.next()) else {
+        return Err(format!("FILMCRAFT_UPDATE_REPO must be <owner>/<repo>, got {repo:?}"));
+    };
+    if !valid_part(owner) || !valid_part(name) {
+        return Err(format!("FILMCRAFT_UPDATE_REPO must be <owner>/<repo>, got {repo:?}"));
+    }
+    if owner.eq_ignore_ascii_case("storytold") {
+        return Err(format!("FILMCRAFT_UPDATE_REPO must not be an official storytold repository, got {repo:?}"));
+    }
+    println!("cargo::rustc-env=FILMCRAFT_UPDATE_REPO_RESOLVED={repo}");
+    Ok(())
 }
