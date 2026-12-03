@@ -277,6 +277,9 @@ impl FilmcraftMcp {
                 tokio::task::spawn_blocking(move || {
                     // A command that panicked earlier poisoned the lock; the session is still usable.
                     let mut g = s.lock().unwrap_or_else(PoisonError::into_inner);
+                    if scoped && id == "file.open" && g.is_dirty() {
+                        return Err(AutomationError::BadRequest("The current project has unsaved changes. Save it before opening a project.".into()));
+                    }
                     let mut result = g.execute(&id, params)?;
                     if scoped
                         && id == "command.list"
