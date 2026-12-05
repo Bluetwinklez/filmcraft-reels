@@ -285,6 +285,23 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    async fn reopening_a_dirty_project_preserves_unsaved_captions() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().to_str().unwrap();
+        std::fs::write(root.path().join("input.srt"), b"1\n00:00:00,000 --> 00:00:01,000\nPilot caption\n").unwrap();
+        let mcp = crate::FilmcraftMcp::scoped(ProjectScope::new(path, path).unwrap());
+        mcp.run("file.newVerticalSequence", json!({})).await.unwrap();
+        mcp.run("file.saveAs", json!({"path": "project.fcproj"})).await.unwrap();
+        mcp.run("captions.import", json!({"path": "input.srt"})).await.unwrap();
+
+        assert!(mcp.run("file.open", json!({"path": "project.fcproj"})).await.is_err());
+        mcp.run("file.save", json!({})).await.unwrap();
+        mcp.run("file.open", json!({"path": "project.fcproj"})).await.unwrap();
+        mcp.run("captions.export", json!({"path": "verified.srt"})).await.unwrap();
+        assert!(std::fs::read_to_string(root.path().join("verified.srt")).unwrap().contains("Pilot caption"));
+    }
+
+    #[tokio::test]
     async fn real_commands_can_read_and_write_only_their_project() {
         let sandbox = tempfile::tempdir().unwrap();
         let root = sandbox.path().join("project");

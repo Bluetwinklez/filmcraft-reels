@@ -286,6 +286,23 @@ fn exec_save_as_then_reopen() {
 }
 
 #[test]
+fn failed_run_reports_the_skipped_final_save() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("project.fcproj");
+    let path = project.to_str().unwrap();
+    json_out(&cli(&["--demo", "exec", "file.newBin", "name=Before", "--save-as", path]));
+    let before = std::fs::read(&project).unwrap();
+    let script = dir.path().join("edit.jsonl");
+    std::fs::write(&script, concat!("{\"id\":\"file.newBin\",\"params\":{\"name\":\"Pilot edit\"}}\n", "{\"id\":\"no.such\"}\n")).unwrap();
+
+    let result = cli(&["--project", path, "--save", "run", script.to_str().unwrap()]);
+    assert_eq!(result.status.code(), Some(1));
+    assert_eq!(std::fs::read(&project).unwrap(), before);
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("line 2 failed, so the final save was skipped"), "{stderr}");
+}
+
+#[test]
 fn run_keep_going_reports_failures() {
     let mut child = crate::filmcraft_command().args(["--demo", "--keep-going", "run", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(b"{\"id\":\"no.such\"}\n{\"id\":\"file.newBin\",\"params\":{\"name\":\"x\"}}\n").unwrap();
@@ -295,6 +312,32 @@ fn run_keep_going_reports_failures() {
     assert_eq!(lines.len(), 2);
     assert_eq!(lines[0]["ok"], false);
     assert_eq!(lines[1]["ok"], true);
+}
+
+#[test]
+fn a_previous_queue_failure_does_not_fail_a_new_export() {
+    use std::io::BufRead;
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let worker = std::thread::spawn(move || {
+        let (connection, _) = listener.accept().unwrap();
+        connection.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        let mut stream = connection.try_clone().unwrap();
+        for line in std::io::BufReader::new(connection).lines() {
+            let request: Value = serde_json::from_str(&line.unwrap()).unwrap();
+            let reply = json!({"id": request["id"], "ok": true, "result": {"added": [2], "items": [
+                {"id": 1, "status": "failed", "path": "previous.wav"},
+                {"id": 2, "status": "done", "path": "new.wav"}
+            ]}});
+            writeln!(stream, "{reply}").unwrap();
+        }
+    });
+    let result = cli(&["--bridge", &addr, "--compact", "export", "new.wav", "--format", "wav", "--queue"]);
+    let message = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{message}");
+    assert!(message.contains("exported new.wav"), "{message}");
+    assert!(!message.contains("previous.wav"), "{message}");
+    worker.join().unwrap();
 }
 
 #[test]
