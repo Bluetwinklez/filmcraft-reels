@@ -12,10 +12,10 @@ pub const DISCORD: &str = "https://discord.gg/artcraft";
 pub const WEBSITE: &str = "https://getartcraft.com";
 /// FilmCraft's page on the ArtCraft website.
 pub const APP_PAGE: &str = "https://getartcraft.com/apps/filmcraft";
-/// FilmCraft's source repository.
-pub const GITHUB: &str = "https://github.com/storytold/filmcraft";
-/// New issue on FilmCraft's repository.
-pub const ISSUES: &str = "https://github.com/storytold/filmcraft/issues";
+/// FilmCraft Reels source repository.
+pub const GITHUB: &str = "https://github.com/Bluetwinklez/filmcraft-reels";
+/// New issue on the FilmCraft Reels repository.
+pub const ISSUES: &str = "https://github.com/Bluetwinklez/filmcraft-reels/issues";
 
 /// (command id, label, url) for every link, in menu order.
 pub const ALL: [(&str, &str, &str); 5] = [
