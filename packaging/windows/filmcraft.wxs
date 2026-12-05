@@ -4,18 +4,18 @@
   <?define HasCraftFontLicences=0 ?>
   <?endif?>
   <Package Name="FilmCraft Reels" Manufacturer="Bluetwinklez" Version="$(var.Version)" UpgradeCode="C35F047B-E64A-4D1E-82B0-8679484A5457" Scope="perUserOrMachine" Compressed="yes" Language="1033">
-    <SummaryInformation Description="FilmCraft video editor" Manufacturer="Bluetwinklez" />
+    <SummaryInformation Description="FilmCraft Reels video editor" Manufacturer="Bluetwinklez" />
     <?include $(sys.SOURCEFILEDIR)install-policy.wxi?>
     <!-- Same-version upgrades let successive pre-releases of one X.Y.Z replace each other
          (MSI versions are numeric, so 1.2.3-rc.1 and 1.2.3-rc.2 are both 1.2.3). -->
-    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of FilmCraft is already installed." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of FilmCraft Reels is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="FilmcraftIcon.ico" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="FilmcraftIcon.ico" />
-    <Property Id="ARPURLINFOABOUT" Value="https://getartcraft.com/apps/filmcraft" />
-    <Property Id="ARPURLUPDATEINFO" Value="https://getartcraft.com/apps/filmcraft" />
-    <Property Id="ARPHELPLINK" Value="https://discord.gg/artcraft" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Bluetwinklez/filmcraft-reels" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/Bluetwinklez/filmcraft-reels/releases" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/Bluetwinklez/filmcraft-reels/issues" />
 
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="CraftSuiteFolder" Name="ArtCraft">
@@ -24,7 +24,7 @@
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
 
-    <Feature Id="Main" Title="FilmCraft" Level="1">
+    <Feature Id="Main" Title="FilmCraft Reels" Level="1">
       <?if $(var.HasCraftFontLicences) = 1 ?>
       <ComponentGroupRef Id="CraftFontLicences" />
       <?endif?>
@@ -47,7 +47,7 @@
       <Component Id="FilmcraftApp" Guid="16ACEB21-8CBE-43C1-810B-FB61743EA024">
         <File Id="FilmcraftNotice" Source="$(var.BinDir)\NOTICE" KeyPath="no" />
         <File Id="FilmcraftExe" Source="$(var.BinDir)\filmcraft.exe" KeyPath="yes">
-          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="FilmCraft Reels" Description="FilmCraft video editor" WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="FilmcraftIcon.ico" IconIndex="0" />
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="FilmCraft Reels" Description="FilmCraft Reels video editor" WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="FilmcraftIcon.ico" IconIndex="0" />
         </File>
 
         <RegistryValue Root="HKMU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\filmcraft.exe" Value="[#FilmcraftExe]" Type="string" />
