@@ -41,7 +41,6 @@
 	Apply Default Transitions to Selection	Använd standardövergångar på markering
 	Apply Video Transition	Använd videoövergång
 	Arrange	Ordna
-	ArtCraft Website	ArtCrafts webbplats
 	Assembly	Sammanställning
 	Attach Proxies…	Koppla proxyer…
 	Audio Channels…	Ljudkanaler…
@@ -136,7 +135,6 @@
 	Fill frame	Fyll bildrutan
 	FilmCraft Help…	FilmCraft-hjälp…
 	FilmCraft on GitHub	FilmCraft på GitHub
-	FilmCraft on getartcraft.com	FilmCraft på getartcraft.com
 	Find Next	Sök nästa
 	Find…	Sök…
 	Fit	Anpassa
@@ -179,7 +177,6 @@
 	Insert Frame Hold Segment	Infoga frysbildssegment
 	Install Motion Graphics Template…	Installera rörlig grafik-mall…
 	Interpret Footage…	Tolka material…
-	Join the ArtCraft Discord…	Gå med i ArtCraft på Discord…
 	Keyboard Shortcuts…	Kortkommandon…
 	Label	Etikett
 	Labels…	Etiketter…
@@ -374,7 +371,6 @@
 	Master volume: use the Audio Track Mixer	Huvudvolym: använd ljudspårsmixern
 	Search	Sök
 	Quick Export	Snabbexport
-	Join the ArtCraft Discord (discord.gg/artcraft)	Gå med i ArtCraft på Discord (discord.gg/artcraft)
 	Cancel	Avbryt
 	OK	OK
 	Interpret Footage	Tolka material
@@ -418,7 +414,6 @@
 	Delete Empty Caption Tracks	Radera tomma undertextspår
 	Version {version}	Version {version}
 	A clean-room, pure-Rust non-linear video editor. Part of the ArtCraft family.	En icke-linjär videoredigerare i ren Rust, utvecklad enligt clean room-metoden. En del av ArtCraft-familjen.
-	Join the ArtCraft Discord	Gå med i ArtCraft på Discord
 	Source code on GitHub	Källkod på GitHub
 	Report an issue	Rapportera ett problem
 	MIT OR Apache-2.0. Fonts: Inter, Noto Serif and JetBrains Mono (SIL OFL 1.1).	MIT OR Apache-2.0. Typsnitt: Inter, Noto Serif och JetBrains Mono (SIL OFL 1.1).
@@ -459,7 +454,6 @@
 	Bars and Tone	Färgstaplar och ton
 	SMPTE HD bars with 1 kHz reference tone	SMPTE HD-färgstaplar med 1 kHz referenston
 	Community	Gemenskap
-	Join us on Discord	Gå med oss på Discord
 	OMF Export Settings	OMF-exportinställningar
 	AAF Export Settings	AAF-exportinställningar
 	OMF Title:	OMF-titel:
