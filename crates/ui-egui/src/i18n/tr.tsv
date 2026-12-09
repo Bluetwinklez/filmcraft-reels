@@ -38,7 +38,6 @@
 	Apply Default Transitions to Selection	Seçime Varsayılan Geçişleri Uygula
 	Apply Video Transition	Video Geçişi Uygula
 	Arrange	Sırala
-	ArtCraft Website	ArtCraft Web Sitesi
 	Assembly	Birleştirme
 	Attach Proxies…	Proxy'leri İliştir…
 	Audio Channels…	Ses Kanalları…
@@ -133,7 +132,6 @@
 	Fill frame	Kareyi doldur
 	FilmCraft Help…	FilmCraft Yardımı…
 	FilmCraft on GitHub	GitHub'da FilmCraft
-	FilmCraft on getartcraft.com	getartcraft.com'da FilmCraft
 	Find Next	Sonrakini Bul
 	Find…	Bul…
 	Fit	Sığdır
@@ -176,7 +174,6 @@
 	Insert Frame Hold Segment	Kare Dondurma Segmenti Ekle
 	Install Motion Graphics Template…	Hareketli Grafik Şablonu Yükle…
 	Interpret Footage…	Çekimi Yorumla…
-	Join the ArtCraft Discord…	ArtCraft Discord'una Katıl…
 	Keyboard Shortcuts…	Klavye Kısayolları…
 	Label	Etiket
 	Labels…	Etiketler…
@@ -371,7 +368,6 @@
 	Master volume: use the Audio Track Mixer	Ana ses düzeyi: Ses İzi Karıştırıcısı'nı kullanın
 	Search	Ara
 	Quick Export	Hızlı Dışa Aktar
-	Join the ArtCraft Discord (discord.gg/artcraft)	ArtCraft Discord'una Katılın (discord.gg/artcraft)
 	Cancel	İptal
 	OK	Tamam
 	Interpret Footage	Görüntüyü Yorumla
@@ -415,7 +411,6 @@
 	Delete Empty Caption Tracks	Boş Altyazı İzlerini Sil
 	Version {version}	Sürüm {version}
 	A clean-room, pure-Rust non-linear video editor. Part of the ArtCraft family.	Temiz oda prensibiyle geliştirilmiş, saf Rust doğrusal olmayan video düzenleyici. ArtCraft ailesinin bir parçası.
-	Join the ArtCraft Discord	ArtCraft Discord'una Katılın
 	Source code on GitHub	GitHub'daki kaynak kodu
 	Report an issue	Sorun bildir
 	MIT OR Apache-2.0. Fonts: Inter, Noto Serif and JetBrains Mono (SIL OFL 1.1).	MIT VEYA Apache-2.0. Yazı Tipleri: Inter, Noto Serif ve JetBrains Mono (SIL OFL 1.1).
@@ -456,7 +451,6 @@
 	Bars and Tone	Renk Çubukları ve Ton
 	SMPTE HD bars with 1 kHz reference tone	1 kHz referans tonlu SMPTE HD renk çubukları
 	Community	Topluluk
-	Join us on Discord	Discord'da bize katılın
 	OMF Export Settings	OMF Dışa Aktarma Ayarları
 	AAF Export Settings	AAF Dışa Aktarma Ayarları
 	OMF Title:	OMF Başlığı:

@@ -38,7 +38,6 @@
 	Apply Default Transitions to Selection	Zastosuj domyślne przejścia do zaznaczenia
 	Apply Video Transition	Zastosuj przejście wideo
 	Arrange	Rozmieść
-	ArtCraft Website	Strona ArtCraft
 	Assembly	Montaż wstępny
 	Attach Proxies…	Dołącz proxy…
 	Audio Channels…	Kanały audio…
@@ -133,7 +132,6 @@
 	Fill frame	Wypełnij klatkę
 	FilmCraft Help…	Pomoc FilmCraft…
 	FilmCraft on GitHub	FilmCraft w serwisie GitHub
-	FilmCraft on getartcraft.com	FilmCraft w getartcraft.com
 	Find Next	Znajdź następny
 	Find…	Znajdź…
 	Fit	Dopasuj
@@ -176,7 +174,6 @@
 	Insert Frame Hold Segment	Wstaw segment stopklatki
 	Install Motion Graphics Template…	Zainstaluj szablon grafiki ruchomej…
 	Interpret Footage…	Interpretuj materiał…
-	Join the ArtCraft Discord…	Dołącz do Discorda ArtCraft…
 	Keyboard Shortcuts…	Skróty klawiaturowe…
 	Label	Etykieta
 	Labels…	Etykiety…
@@ -371,7 +368,6 @@
 	Master volume: use the Audio Track Mixer	Głośność główna: użyj miksera ścieżek audio
 	Search	Szukaj
 	Quick Export	Szybki eksport
-	Join the ArtCraft Discord (discord.gg/artcraft)	Dołącz do Discorda ArtCraft (discord.gg/artcraft)
 	Cancel	Anuluj
 	OK	OK
 	Interpret Footage	Interpretuj materiał
@@ -415,7 +411,6 @@
 	Delete Empty Caption Tracks	Usuń puste ścieżki napisów
 	Version {version}	Wersja {version}
 	A clean-room, pure-Rust non-linear video editor. Part of the ArtCraft family.	Niezależnie stworzony nieliniowy edytor wideo w czystym Ruście. Część rodziny ArtCraft.
-	Join the ArtCraft Discord	Dołącz do Discorda ArtCraft
 	Source code on GitHub	Kod źródłowy w serwisie GitHub
 	Report an issue	Zgłoś problem
 	MIT OR Apache-2.0. Fonts: Inter, Noto Serif and JetBrains Mono (SIL OFL 1.1).	MIT LUB Apache-2.0. Czcionki: Inter, Noto Serif i JetBrains Mono (SIL OFL 1.1).
@@ -456,7 +451,6 @@
 	Bars and Tone	Pasy i ton
 	SMPTE HD bars with 1 kHz reference tone	Pasy SMPTE HD z tonem odniesienia 1 kHz
 	Community	Społeczność
-	Join us on Discord	Dołącz do nas na Discordzie
 	OMF Export Settings	Ustawienia eksportu OMF
 	AAF Export Settings	Ustawienia eksportu AAF
 	OMF Title:	Tytuł OMF:
